@@ -1,0 +1,330 @@
+= Task Manager API
+:toc: left
+:toclevels: 3
+:sectnums:
+:icons: font
+:source-highlighter: rouge
+:version: 0.0.1-SNAPSHOT
+
+Documentacao tecnica da API de gerenciamento de tarefas.
+
+[.lead]
+Uma API REST desenvolvida com Java 21 e Spring Boot para demonstrar
+casos de uso, separacao de responsabilidades e adaptadores de infraestrutura.
+
+== Visao geral
+
+Task Manager permite criar, consultar, atualizar e remover tarefas.
+O projeto foi estruturado com base em conceitos de Arquitetura Hexagonal
+e Clean Architecture, mantendo a logica de negocio separada dos detalhes
+de transporte HTTP e persistencia.
+
+Atualmente, as tarefas sao armazenadas em memoria. Reiniciar a aplicacao
+remove todos os dados existentes.
+
+== Tecnologias
+
+[cols="1,2"]
+|===
+|Tecnologia |Uso
+
+|Java 21
+|Desenvolvimento da aplicacao
+
+|Spring Boot 4.2.0
+|Configuracao, injecao de dependencia e servidor HTTP
+
+|Spring Web MVC
+|Exposicao dos endpoints REST
+
+|Bean Validation
+|Validacao dos dados recebidos pela API
+
+|Lombok
+|Reducao de codigo repetitivo no modelo de dominio
+
+|JUnit 5
+|Execucao dos testes automatizados
+
+|Gradle
+|Build, testes e execucao da aplicacao
+
+|Asciidoctor
+|Geracao desta documentacao em HTML
+|===
+
+== Arquitetura
+
+O projeto esta dividido em tres grandes contextos:
+
+[cols="1,3"]
+|===
+|Contexto |Responsabilidade
+
+|Domain
+|Entidades, regras de dominio, excecoes e contratos de persistencia
+
+|Application
+|Casos de uso e objetos de entrada e saida
+
+|Infrastructure
+|Controladores HTTP, DTOs REST e implementacao do repositorio
+|===
+
+[source,text]
+----
+HTTP Client
+    |
+    v
+TaskController
+    |
+    v
+Create / Get / Update / Delete Use Cases
+    |
+    v
+TaskRepository
+    |
+    v
+InMemoryTaskRepositoryImpl
+----
+
+=== Porta de repositorio
+
+`TaskRepository` define as operacoes necessarias sem depender de uma
+tecnologia de banco de dados:
+
+[source,java]
+----
+Task save(Task task);
+List<Task> findAll();
+Optional<Task> findById(TaskId id);
+void delete(TaskId id);
+----
+
+Essa separacao permite substituir a implementacao em memoria por JPA,
+MongoDB ou outro adaptador sem alterar os casos de uso.
+
+== Modelo de dominio
+
+=== Tarefa
+
+Uma tarefa possui:
+
+* Identificador UUID
+* Titulo
+* Descricao opcional
+* Status
+
+=== Status
+
+[cols="1,3"]
+|===
+|Valor |Descricao
+
+|`PENDING`
+|Tarefa criada e aguardando inicio
+
+|`IN_PROGRESS`
+|Tarefa em andamento
+
+|`COMPLETED`
+|Tarefa concluida
+|===
+
+Ao criar uma tarefa, o status inicial sempre sera `PENDING`.
+
+== Executando o projeto
+
+=== Pre-requisitos
+
+* JDK 21
+* Git
+
+=== Desenvolvimento local
+
+.Windows
+[source,powershell]
+----
+.\gradlew.bat bootRun
+----
+
+.Linux ou macOS
+[source,bash]
+----
+./gradlew bootRun
+----
+
+A aplicacao iniciara em `http://localhost:8080`.
+
+== API REST
+
+=== Recurso Task
+
+==== Criar tarefa
+
+`POST /tasks`
+
+.Request
+[source,json]
+----
+{
+  "title": "Estudar Spring Boot",
+  "description": "Revisar validacao e casos de uso"
+}
+----
+
+.Response
+[source,json]
+----
+{
+  "id": "550e8400-e29b-41d4-a716-446655440000",
+  "title": "Estudar Spring Boot",
+  "description": "Revisar validacao e casos de uso",
+  "status": "PENDING"
+}
+----
+
+O campo `title` deve ter entre 3 e 100 caracteres.
+A `description` pode ser omitida e deve ter no maximo 500 caracteres.
+
+==== Listar tarefas
+
+`GET /tasks`
+
+.Response
+[source,json]
+----
+[
+  {
+    "id": "550e8400-e29b-41d4-a716-446655440000",
+    "title": "Estudar Spring Boot",
+    "description": "Revisar validacao e casos de uso",
+    "status": "PENDING"
+  }
+]
+----
+
+==== Buscar por identificador
+
+`GET /tasks/{id}`
+
+Substitua `{id}` por um UUID valido.
+
+.Resposta para recurso inexistente
+[source,text]
+----
+Task with id 550e8400-e29b-41d4-a716-446655440000 not found
+----
+
+Status HTTP: `404 Not Found`
+
+==== Atualizar tarefa
+
+`PATCH /tasks/{id}`
+
+.Request
+[source,json]
+----
+{
+  "title": "Estudar Arquitetura",
+  "description": "Estudar ports e adapters",
+  "status": "IN_PROGRESS"
+}
+----
+
+Todos os campos sao opcionais. Somente os campos enviados sao alterados.
+O status deve ser um dos valores definidos no modelo de dominio.
+
+==== Remover tarefa
+
+`DELETE /tasks/{id}`
+
+Status HTTP: `204 No Content`
+
+== Validacao e erros
+
+=== Validacao de criacao
+
+Erros de validacao sao retornados como um mapa de campo para mensagem:
+
+[source,json]
+----
+{
+  "title": "size must be between 3 and 100"
+}
+----
+
+Status HTTP: `400 Bad Request`
+
+=== Recurso inexistente
+
+Quando o identificador nao corresponde a uma tarefa armazenada,
+o handler global retorna a mensagem da excecao de dominio.
+
+Status HTTP: `404 Not Found`
+
+== Testes
+
+Executar a suite:
+
+.Windows
+[source,powershell]
+----
+.\gradlew.bat test
+----
+
+.Linux ou macOS
+[source,bash]
+----
+./gradlew test
+----
+
+Relatorio HTML:
+
+[source,text]
+----
+build/reports/tests/test/index.html
+----
+
+== Gerando a documentacao
+
+Para gerar esta documentacao:
+
+[source,bash]
+----
+./gradlew asciidoctor
+----
+
+O arquivo HTML sera criado em:
+
+[source,text]
+----
+build/docs/asciidoc/index.html
+----
+
+== Build completo
+
+[source,bash]
+----
+./gradlew clean build asciidoctor
+----
+
+== Limites atuais
+
+* Os dados nao persistem apos o reinicio da aplicacao
+* Nao existe autenticacao ou autorizacao
+* Nao existe paginacao
+* Nao existe filtro por status
+* A API ainda nao possui documentacao OpenAPI
+
+== Proximos passos
+
+* PostgreSQL com Spring Data JPA
+* Migracoes com Flyway
+* Paginacao e ordenacao
+* Filtros por status
+* OpenAPI/Swagger
+* Testes de integracao
+* Docker e Docker Compose
+* Pipeline CI/CD
+* Deploy em ambiente cloud

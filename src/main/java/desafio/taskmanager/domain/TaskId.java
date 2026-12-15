@@ -1,0 +1,15 @@
+package desafio.taskmanager.domain;
+
+import org.springframework.util.Assert;
+
+import java.util.UUID;
+
+public record TaskId(UUID id) {
+    public TaskId{
+        Assert.notNull(id, "id não pode ser nulo");
+    }
+
+    public TaskId(){
+        this(UUID.randomUUID());
+    }
+}
